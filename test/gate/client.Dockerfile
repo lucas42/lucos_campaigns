@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache curl jq
 COPY test/gate/assertions.sh /assertions.sh
 COPY test/full/assertions.sh /full-assertions.sh
