@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 const AUTH_GATE_URL = 'http://lucos_campaigns_auth:4180/oauth2/auth';
-const HTTP_TIMEOUT_MS = 300;
+const HTTP_TIMEOUT_MS = 600;
 
 function check(bool $ok, string $techDetail, ?string $debug = null): array
 {
@@ -44,12 +44,20 @@ function parallelGet(array $urls): array
 			curl_multi_select($multi, 0.05);
 		}
 	} while ($running && $status === CURLM_OK);
+	// curl_error() is empty for handles driven by curl_multi; the transfer result is only here.
+	$errors = [];
+	while (($message = curl_multi_info_read($multi)) !== false) {
+		$name = array_search($message['handle'], $handles, true);
+		if ($name !== false && $message['result'] !== CURLE_OK) {
+			$errors[$name] = (string) curl_strerror($message['result']);
+		}
+	}
 	$results = [];
 	foreach ($handles as $name => $handle) {
 		$results[$name] = [
 			curl_getinfo($handle, CURLINFO_RESPONSE_CODE),
 			(string) curl_multi_getcontent($handle),
-			curl_error($handle),
+			$errors[$name] ?? '',
 		];
 		curl_multi_remove_handle($multi, $handle);
 	}
@@ -117,14 +125,14 @@ if ($searchHost) {
 	[$code, $body, $error] = $responses['search'] ?? [0, '', 'not run'];
 	$health = json_decode($body, true);
 	$ok = $code === 200 && is_array($health) && ($health['status'] ?? null) === 'available';
-	$checks['search'] = check($ok, 'Whether Meilisearch reports itself available', $error !== '' ? 'request failed' : "HTTP $code");
+	$checks['search'] = check($ok, 'Whether Meilisearch reports itself available', $error !== '' ? $error : "HTTP $code");
 }
 
 [$code, , $error] = $responses['auth-gate'] ?? [0, '', 'not run'];
 $checks['auth-gate'] = check(
 	$code === 401,
 	'Whether the oauth2-proxy sidecar answers auth checks (expects 401 for a request with no cookie)',
-	$error !== '' ? 'request failed' : "HTTP $code",
+	$error !== '' ? $error : "HTTP $code",
 );
 
 // The check set is fixed: a check that didn't run is a failure, never an absence.
