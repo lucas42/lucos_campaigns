@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: assertions.sh up|sidecar-down|authed. up/sidecar-down make unauthenticated requests against the real sidecar;
+# Usage: assertions.sh up|sidecar-slow|sidecar-down|authed. up/sidecar-* make unauthenticated requests against the real sidecar;
 # authed talks to the same gate config behind a stub that always authorises, to see what a logged-in request reaches.
 BASE=http://app:8080
 fail=0
@@ -43,6 +43,12 @@ up)
 	expect "GET /_info is rate limited under a burst" 1 "$limited"
 	expect "GET /oauth2/auth is not externally reachable" 404 "$(status "$BASE/oauth2/auth")"
 	expect "uploaded-style .php is never executed" 404 "$(status "$BASE/storage/a.php")"
+	;;
+sidecar-slow)
+	sleep 4 # drain the /_info rate limiter after the burst test (2r/s, excess ~6)
+	info=$(curl -s --max-time 15 "$BASE/_info")
+	expect "/_info auth-gate check fails with the sidecar unresponsive" false "$(echo "$info" | jq '.checks["auth-gate"].ok')"
+	expect "/_info auth-gate check reports a timeout" 'Timeout was reached' "$(echo "$info" | jq -r '.checks["auth-gate"].debug')"
 	;;
 sidecar-down)
 	sleep 4 # drain the /_info rate limiter after the burst test (2r/s, excess ~6)
