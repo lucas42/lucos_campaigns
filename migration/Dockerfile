@@ -1,4 +1,4 @@
-FROM python:3.15-alpine
+FROM python:3.15.3-alpine
 COPY requirements.txt /requirements.txt
 RUN pip install --no-cache-dir --require-hashes -r /requirements.txt
 COPY migrate_kaidoho.py /migrate_kaidoho.py
