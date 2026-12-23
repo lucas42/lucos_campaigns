@@ -1,5 +1,6 @@
 <?php
-// Usage (inside the app container): php -- seed|check < kanka.php
+// Usage (inside the app container): php -- <step> [ids] < kanka.php
+// One step per process: Kanka's cache singletons take their campaign from the first request or query they see.
 // Goes through Kanka's own services and API in-process, as the gate keeps unauthenticated requests out.
 require getcwd() . '/vendor/autoload.php';
 $app = require getcwd() . '/bootstrap/app.php';
@@ -40,38 +41,49 @@ function actAs(App\Models\User $user): void
 	Laravel\Passport\Passport::actingAs($user);
 }
 
-switch ($argv[1] ?? '') {
+function testUser(): App\Models\User
+{
+	return App\Models\User::where('email', EMAIL)->first() ?? fail('the test user is gone');
+}
+
+[, $step, $campaignId, $id] = $argv + [1 => '', 2 => '', 3 => ''];
+
+switch ($step) {
 	case 'seed':
 		$user = App\Models\User::create(['name' => NAME, 'email' => EMAIL, 'password' => bcrypt(bin2hex(random_bytes(16)))]);
 		actAs($user);
-		$campaign = $app->make(App\Services\Campaign\CreateService::class)->user($user)->data(['name' => NAME])->create();
-		api('POST', "campaigns/{$campaign->id}/notes", ['name' => NAME, 'entry' => '<p>The ' . WORD . ' sleeps here.</p>']);
-		echo "ok   - added a campaign with an entry\n";
+		$app->make(App\Services\Campaign\CreateService::class)->user($user)->data(['name' => NAME])->create();
 		break;
 
-	case 'check':
-		$user = App\Models\User::where('email', EMAIL)->first() ?? fail('the test user is gone');
-		actAs($user);
-		$campaign = App\Models\Campaign::where('name', NAME)->first() ?? fail('the campaign is gone');
-		$note = App\Models\Note::where('name', NAME)->first() ?? fail('the entry is gone');
+	case 'add-entry':
+		actAs(testUser());
+		api('POST', "campaigns/$campaignId/notes", ['name' => NAME, 'entry' => '<p>The ' . WORD . ' sleeps here.</p>']);
+		break;
 
-		$entry = api('GET', "campaigns/{$campaign->id}/notes/{$note->id}")['data']['entry'] ?? '';
+	// Prints "campaign-id note-id entity-id".
+	case 'ids':
+		$campaign = App\Models\Campaign::where('name', NAME)->first() ?? fail('the campaign is gone');
+		$note = Illuminate\Support\Facades\DB::table('notes')->where('campaign_id', $campaign->id)->where('name', NAME)->first() ?? fail('the entry is gone');
+		$entity = Illuminate\Support\Facades\DB::table('entities')->where('campaign_id', $campaign->id)->where('name', NAME)->first() ?? fail("the entry's entity is gone");
+		echo "{$campaign->id} {$note->id} {$entity->id}\n";
+		break;
+
+	case 'open':
+		actAs(testUser());
+		$entry = api('GET', "campaigns/$campaignId/notes/$id")['data']['entry'] ?? '';
 		if (!str_contains($entry, WORD)) {
 			fail("the entry opens without its text: $entry");
 		}
-		echo "ok   - the entry opens\n";
+		break;
 
-		// Meilisearch indexes asynchronously, so give it a while.
-		for ($attempt = 0; $attempt < 30; $attempt++) {
-			$hits = api('GET', "campaigns/{$campaign->id}/fulltext-search?term=" . WORD);
-			if (in_array($note->entity->id, array_column($hits, 'id'))) {
-				echo "ok   - search finds the entry\n";
-				exit(0);
-			}
-			sleep(2);
+	case 'search':
+		actAs(testUser());
+		$hits = api('GET', "campaigns/$campaignId/fulltext-search?term=" . WORD);
+		if (!in_array((int) $id, array_column($hits, 'id'))) {
+			exit(1);
 		}
-		fail('search does not find the entry');
+		break;
 
 	default:
-		fail('usage: seed|check');
+		fail('unknown step');
 }
