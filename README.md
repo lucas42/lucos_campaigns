@@ -13,6 +13,8 @@ Four containers on avalon, on the project's own private network (no shared estat
 
 `nginx/default.conf` is the only server block. `auth_request` is set at server level, so a new `location` is gated by default; only `= /_info` and `= /favicon.ico` opt out. `test/gate/` runs that config against an oauth2-proxy in CI (redirect when unauthenticated, 5xx when the sidecar is down). `test/full/` runs the real image with its sidecars and checks `/_info` (`docker/_info.php`, which boots Kanka in-process and checks the app, MariaDB, Meilisearch and the oauth2-proxy).
 
+`test/upgrade/` adds a campaign with an entry to the latest release, starts the branch's version on the same volumes, and checks the entry still opens and can be searched. It uses very little data, so it won't catch a problem which depends on the size or contents of the real database.
+
 Upstream's Docker/Sail setup is not used anywhere.
 
 ## Credentials (lucos_creds)
