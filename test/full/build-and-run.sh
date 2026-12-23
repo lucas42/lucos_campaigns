@@ -10,7 +10,8 @@ C="docker compose -p campaigns-full -f docker-compose.yml -f test/full/docker-co
 cleanup() { $C down -v --remove-orphans; }
 $C build && $C up -d lucos_campaigns_app || { $C logs; cleanup; exit 1; }
 # First start migrates, seeds and indexes, so wait for every check to pass rather than for nginx.
-$C run --rm --entrypoint sh client -c 'for i in $(seq 1 90); do curl -s --max-time 5 http://lucos_campaigns_app:8080/_info | jq -e "[.checks[].ok] | all" >/dev/null && exit 0; sleep 5; done; curl -s http://lucos_campaigns_app:8080/_info; exit 1' || { $C logs; cleanup; exit 1; }
+wait_up() { $C run --rm --no-deps --entrypoint sh client -c 'for i in $(seq 1 90); do curl -s --max-time 5 http://lucos_campaigns_app:8080/_info | jq -e "[.checks[].ok] | all" >/dev/null && exit 0; sleep 5; done; curl -s http://lucos_campaigns_app:8080/_info; exit 1'; }
+wait_up || { $C logs; cleanup; exit 1; }
 rc=0
 $C run --rm client up || rc=1
 # Kanka's config/mail.php reads the legacy MAIL_DRIVER (default smtp), not MAIL_MAILER: assert what the app really resolves.
@@ -53,6 +54,24 @@ ok_key "with a trailing space" "base64:$good32 "
 ok_key "with a trailing newline" "base64:$good32
 "
 ok_key "with its padding stripped" "base64:$(printf %s "$good32" | tr -d =)"
+# cache:clear and db:seed run once per Kanka version, and a failure is retried.
+in_app() { $C exec -T lucos_campaigns_app sh -c "$1"; }
+runs() { $C logs lucos_campaigns_app | grep -c 'running cache:clear and db:seed'; }
+check_version_step() { # description, expected run count, expected marker
+	got="$(runs) $(in_app 'cat storage/.kanka-version')"
+	if [ "$got" = "$2 $3" ]; then echo "ok   - $1 (runs and marker: $got)"; else echo "FAIL - $1: got '$got', wanted '$2 $3'"; rc=1; fi
+}
+version=$(in_app 'echo "$KANKA_VERSION"')
+check_version_step "first start runs the version step" 1 "$version"
+$C restart lucos_campaigns_app && wait_up || rc=1
+check_version_step "a restart on the same version does not" 1 "$version"
+# A stand-in php that fails db:seed only.
+in_app 'echo 0.0 > storage/.kanka-version; mkdir -p /tmp/fail; printf "#!/bin/sh\n[ \"\$2\" != db:seed ] || exit 1\nexec %s \"\$@\"\n" "$(command -v php)" > /tmp/fail/php; chmod +x /tmp/fail/php'
+if in_app 'PATH=/tmp/fail:$PATH sh /etc/entrypoint.d/60-kanka-first-run.sh'; then echo "FAIL - a failed db:seed did not fail the startup script"; rc=1; fi
+marker=$(in_app 'cat storage/.kanka-version')
+if [ "$marker" = 0.0 ]; then echo "ok   - a failed db:seed leaves the marker unchanged"; else echo "FAIL - marker after a failed db:seed: '$marker'"; rc=1; fi
+$C restart lucos_campaigns_app && wait_up || rc=1
+check_version_step "a marker for another version runs it again" 2 "$version"
 $C stop lucos_campaigns_search
 $C run --rm --no-deps client search-down || rc=1
 [ "$rc" = 0 ] || $C logs
