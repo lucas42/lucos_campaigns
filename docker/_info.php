@@ -139,6 +139,8 @@ $checks['auth-gate'] = check(
 foreach (['app', 'database', 'search', 'auth-gate'] as $name) {
 	$checks[$name] ??= check(false, "Whether the $name check ran", 'not checked');
 }
+// A single slow probe of the sidecar shouldn't alert.
+$checks['auth-gate']['failThreshold'] = 2;
 
 $version = getenv('VERSION');
 $info = [

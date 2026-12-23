@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: assertions.sh up|search-down. Runs against the real Kanka image, unauthenticated only.
+# Usage: assertions.sh up|search-down|auth-down. Runs against the real Kanka image, unauthenticated only.
 BASE=http://lucos_campaigns_app:8080
 fail=0
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$@"; }
@@ -16,6 +16,7 @@ up)
 	for c in app database search auth-gate; do
 		expect "/_info check $c passes" true "$(echo "$body" | jq --arg c "$c" '.checks[$c].ok')"
 	done
+	expect "/_info only auth-gate sets failThreshold, at 2" true "$(echo "$body" | jq '.checks["auth-gate"].failThreshold == 2 and ([.checks[] | select(has("failThreshold"))] | length) == 1')"
 	for p in / /api/health; do
 		expect "GET $p is not served unauthenticated" '30[0-9]|4[0-9][0-9]' "$(status "$BASE$p")"
 	done
@@ -26,6 +27,12 @@ search-down)
 	body=$(info)
 	expect "/_info search check fails with search down" false "$(echo "$body" | jq '.checks.search.ok')"
 	expect "/_info database check is unaffected" true "$(echo "$body" | jq '.checks.database.ok')"
+	;;
+auth-down)
+	sleep 4 # drain the /_info rate limiter (2r/s)
+	body=$(info)
+	expect "/_info auth-gate check fails with the sidecar down" false "$(echo "$body" | jq '.checks["auth-gate"].ok')"
+	expect "/_info failing auth-gate keeps failThreshold" 2 "$(echo "$body" | jq '.checks["auth-gate"].failThreshold')"
 	;;
 *)
 	echo "unknown phase" >&2; exit 2 ;;
