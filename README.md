@@ -48,7 +48,7 @@ Optional:
 
 Production sends Kanka's mail through lucos_mail as `campaigns@l42.eu` (`MAIL_DRIVER=smtp` and `MAIL_PASSWORD` in creds; port 25, and the `Dockerfile` makes Kanka verify the certificate and require TLS). Anywhere `MAIL_DRIVER` isn't set, including development, it defaults to `log`: mail goes to `storage/logs` (daily, 7 days) and nothing is sent. Kanka reads `MAIL_DRIVER`, not `MAIL_MAILER`. `docker exec lucos_campaigns_app php artisan users:reset-password <user> [password]` still resets a password without the emailed flow.
 
-Each start also runs `docker/60-kanka-first-run.sh`: it seeds Kanka, creates the Passport keys and client, and builds the search index, skipping each step once its own result exists, so a failure part-way is retried on the next start. To force a search rebuild, run `docker exec lucos_campaigns_app php artisan setup:meilisearch`.
+Each start also runs `docker/60-kanka-first-run.sh`: it seeds Kanka, runs `cache:clear` and `db:seed` when the Kanka version changes (tracked in `storage/.kanka-version`), creates the Passport keys and client, and builds the search index, skipping each step once its own result exists, so a failure part-way is retried on the next start. To force a search rebuild, run `docker exec lucos_campaigns_app php artisan setup:meilisearch`.
 
 ## If Save does nothing
 

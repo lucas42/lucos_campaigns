@@ -8,6 +8,15 @@ count() { php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.p
 
 [ "$(count 'App\Models\EntityType::count()')" != "0" ] || php artisan db:seed --force
 
+# Upstream's steps for a new Kanka version; the marker is only written once both succeed.
+marker=storage/.kanka-version
+if [ "$(cat "$marker" 2>/dev/null)" != "${KANKA_VERSION:?}" ]; then
+    echo "Kanka $KANKA_VERSION: running cache:clear and db:seed"
+    php artisan cache:clear
+    php artisan db:seed --force
+    echo "$KANKA_VERSION" > "$marker"
+fi
+
 [ -f storage/oauth-private.key ] && [ -f storage/oauth-public.key ] || php artisan passport:keys --force >/dev/null
 [ "$(count 'Laravel\Passport\Client::count()')" != "0" ] || php artisan passport:client --personal --name=Campaigns --no-interaction >/dev/null
 

@@ -60,6 +60,8 @@ RUN yarn build \
 FROM serversideup/php:8.5-fpm-nginx-v4.5.1@sha256:531f20f5e74eb834de878ea8b5bcb6fd43923828b20e96783e97445273a705a5
 ARG VERSION
 ENV VERSION=$VERSION
+ARG KANKA_VERSION
+ENV KANKA_VERSION=$KANKA_VERSION
 USER root
 RUN install-php-extensions gd intl bcmath exif
 COPY docker/php-lucos.ini /usr/local/etc/php/conf.d/99-lucos.ini

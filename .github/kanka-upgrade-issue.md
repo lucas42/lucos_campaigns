@@ -5,10 +5,10 @@ Kanka {{next}} was released on {{published}}. This repo is on {{from}}, {{behind
 
 ## Checklist
 
-1. Read the release notes for manual update steps. If there are any beyond "run migrations", stop and ask lucas42.
+1. Read the release notes for manual update steps. The container runs migrations, `cache:clear` and `db:seed` itself when the version changes. If there are any steps beyond those three, stop and ask lucas42.
 2. Open the bump PR as a **draft**, with `Closes` pointing at this issue. It changes exactly two lines in the `Dockerfile`, to `ARG KANKA_VERSION={{next}}` and `ARG KANKA_COMMIT={{commit}}`. No other changes, and never a later release.
 3. **Take the pre-upgrade backup** (below) and put its path and size in the PR description.
-4. Mark the PR ready, then request review. Approval auto-merges and deploys, and Kanka's migrations run as the container starts.
+4. Mark the PR ready, then request review. Approval auto-merges and deploys, and Kanka's migrations run as the container starts. **Don't mark it ready on a Monday (UK time), or so late on Sunday that deploy and verification run into Monday**: lucas42 hosts D&D sessions on Mondays and asked for no risky changes then.
 5. Verify: `/_info` checks all pass, a campaign page and an entity page load, and `docker exec lucos_campaigns_app php artisan migrate:status` shows nothing pending.
 6. The merge closes this issue. The upstream watch then opens the issue for the next release, if there is one.
 
