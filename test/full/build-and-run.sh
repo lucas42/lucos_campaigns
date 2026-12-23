@@ -74,6 +74,8 @@ $C restart lucos_campaigns_app && wait_up || rc=1
 check_version_step "a marker for another version runs it again" 2 "$version"
 $C stop lucos_campaigns_search
 $C run --rm --no-deps client search-down || rc=1
+$C stop lucos_campaigns_auth
+$C run --rm --no-deps client auth-down || rc=1
 [ "$rc" = 0 ] || $C logs
 cleanup
 exit $rc
