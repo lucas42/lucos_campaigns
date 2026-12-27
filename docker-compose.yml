@@ -88,7 +88,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 30s
+      # Must outlast a slow mariadb-upgrade: the deploy restarts unhealthy containers.
+      start_period: 300s
 
   lucos_campaigns_search:
     container_name: lucos_campaigns_search
