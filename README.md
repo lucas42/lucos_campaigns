@@ -68,8 +68,6 @@ The `Dockerfile` also patches Kanka's command search (the top-bar `command-cente
 
 It also widens the hover-tooltip tag allow-list (`config/purify.php`) to keep list markup. Without it, `ul`/`li`/`em` are stripped and the tooltip's flex-column container puts every mention inside a list on its own line. The build fails if that list changes upstream.
 
-The Relations table's "Location" column is patched too: upstream looks the location up by the target's `entity_id`, so non-location targets showed an unrelated location. It now lists the target's real locations (`entity_locations`). The build fails if the patched lines change upstream.
-
 The overview sidebar's pinned properties are styled as a stat block by `docker/lucos-statblock.css`, built into Kanka's `app.css` in the `Dockerfile`'s `assets` stage. It keys on property names (`data-attribute`) from the "Commoner" property kit: in a sidebar with a property whose name ends " mod", each score and its modifier share one line. Every pins box that has pins gets a frame and a title bar in Kanka's theme colour; empty pins boxes (shown to editors) are left plain. The same step fixes the hover pencil on pinned properties: upstream draws it in `"Font Awesome 6 Pro"`, so without a kit it showed as an empty box; `"Font Awesome 6 Free"` is now its fallback. The build fails if any markup or CSS this relies on moves, or the built stylesheet lacks either change. Renaming a kit property just drops that row back to the plain list.
 
 ## Upgrading Kanka
