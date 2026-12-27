@@ -51,12 +51,12 @@ cmd_findings() {
 	load_issues
 	open=$(find_issue "$FINDINGS_TITLE" open)
 	if [ "$n" = 0 ]; then
-		if [ -n "$open" ]; then comment_and_close "${open% *}" "No unaccepted upstream findings remain in the pinned Kanka $version, so this is closing itself."; else echo "no unaccepted findings, and no open findings issue"; fi
+		if [ -n "$open" ]; then comment_and_close "${open% *}" "There are no unaccepted advisories for Kanka $version itself, so this is closing itself. Advisories in the packages it depends on are counted in each watch run's summary, but no longer raised here (lucas42/lucos_campaigns#80)."; else echo "no unaccepted Kanka advisories, and no open findings issue"; fi
 		return
 	fi
 	local upgrades; upgrades=$(jq -s -r 'map(select(.trusted and .state == "open" and (.title | startswith("Upgrade Kanka to ")))) | map("#\(.number)") | join(", ")' "$tmp/issues.ndjson")
 	{
-		echo "The pinned Kanka ($version) has $n upstream finding(s) that are not in \`.github/upstream-audit-accepted.txt\`."
+		echo "The pinned Kanka ($version) has $n security advisories of its own that are not in \`.github/upstream-audit-accepted.txt\`."
 		echo
 		echo "| Advisory | Package | Severity | Source | Details |"
 		echo "|---|---|---|---|---|"
@@ -66,7 +66,7 @@ cmd_findings() {
 		echo "The usual fix is upgrading Kanka.${upgrades:+ Open upgrade issue(s): $upgrades.}"
 		echo "If a finding is harmless here, add its ID and the reason to \`.github/upstream-audit-accepted.txt\` in a reviewed PR."
 		echo
-		echo "*Maintained automatically by the Kanka upstream watch workflow: it updates this issue and closes it once no findings remain.*"
+		echo "*Maintained automatically by the Kanka upstream watch workflow: it updates this issue and closes it once none remain. Advisories in Kanka's dependencies are not listed (lucas42/lucos_campaigns#80).*"
 	} > "$tmp/body.md"
 	if [ -z "$open" ]; then create_issue "$FINDINGS_TITLE" "$tmp/body.md"; return; fi
 	if same_text "$(issue_body "${open% *}")" "$(<"$tmp/body.md")"; then echo "findings issue #${open% *} is already up to date"; else update_body "${open% *}" "$tmp/body.md"; fi

@@ -38,14 +38,18 @@ printf 'ARG KANKA_VERSION=main\nARG KANKA_COMMIT=%s\n' "$(printf 'a%.0s' {1..40}
 echo "# audit findings: the real 3.15 output"
 o=$tmp/out
 "$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$accepted" "$o"
-expect "3.15 has 5 distinct advisories, all accepted, so 0 findings" "5 0" "$(jq length "$o/all.json") $(jq length "$o/findings.json")"
-expect "no stale accepted entries" "0" "$(grep -c . "$o/stale.txt" || true)"
+expect "3.15 has 5 distinct dependency advisories (deduped across paths), counted but not findings" "5 0" "$(jq length "$o/dependencies.json") $(jq length "$o/findings.json")"
 : > "$tmp/none.txt"; "$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$tmp/none.txt" "$o"
-expect "with nothing accepted, the 5 yarn advisories surface (deduped across paths)" "5" "$(jq length "$o/findings.json")"
+expect "dependency advisories stay out of the findings with nothing accepted" "5 0" "$(jq length "$o/dependencies.json") $(jq length "$o/findings.json")"
+expect "an empty accepted list is valid, with nothing stale" "0" "$(grep -c . "$o/stale.txt" || true)"
 "$here/kanka-audit-findings.sh" "$fx/composer-finding.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-one.json" "$accepted" "$o"
-expect "composer and Kanka advisories surface; accepted yarn ones don't" "GHSA-test-kanka-0001 PKSA-test-0001" "$(jq -r '[.[].id] | sort | join(" ")' "$o/findings.json")"
-{ echo 'GHSA-gone-0000-0000  # stale (2026-01-01)'; cat "$accepted"; } > "$tmp/acc-stale.txt"
-"$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$tmp/acc-stale.txt" "$o"
+expect "only Kanka's own advisory is a finding" "GHSA-test-kanka-0001" "$(jq -r '[.[].id] | sort | join(" ")' "$o/findings.json")"
+expect "the composer advisory is counted with the dependencies" "6" "$(jq length "$o/dependencies.json")"
+printf 'GHSA-test-kanka-0001  # x (2026-01-01)\n' > "$tmp/acc-kanka.txt"
+"$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-one.json" "$tmp/acc-kanka.txt" "$o"
+expect "an accepted Kanka advisory is not a finding, nor stale" "0 0" "$(jq length "$o/findings.json") $(grep -c . "$o/stale.txt" || true)"
+{ echo 'GHSA-gone-0000-0000  # stale (2026-01-01)'; cat "$tmp/acc-kanka.txt"; } > "$tmp/acc-stale.txt"
+"$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-one.json" "$tmp/acc-stale.txt" "$o"
 expect "a stale accepted entry is reported" "GHSA-gone-0000-0000" "$(cat "$o/stale.txt")"
 echo > "$tmp/empty"; "$here/kanka-audit-findings.sh" "$tmp/empty" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$accepted" "$o" >/dev/null 2>&1
 expect "an incomplete composer result fails rather than reading as clean" "1" "$?"
@@ -56,7 +60,8 @@ echo "# audit: counts in the log, and an audit that audited nothing fails"
 out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$accepted" "$tmp/counts" 2>&1); code=$?
 expect "real 3.15 fixtures exit 0" "0" "$code"
 contains "the log says how much was audited" "$out" "audited: 505 yarn dependencies, 2 composer packages"
-contains "the log shows the three counts" "$out" "findings: 5 before filtering, 0 unaccepted, 0 stale accepted entries (of 5 accepted)"
+contains "the log shows the counts" "$out" "findings: 5 advisories, 5 in dependencies (counted only), 0 unaccepted for Kanka itself, 5 stale accepted entries (of 5 accepted)"
+out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-one.json" "$tmp/acc-kanka.txt" "$tmp/counts2" 2>&1)
 lacks "no warning when the accepted entries are still found" "$out" "::warning::"
 out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-zero-deps.ndjson" "$fx/advisories-none.json" "$accepted" "$tmp/z1" 2>&1); code=$?
 expect "yarn audit of zero dependencies fails" "1" "$code"
@@ -73,7 +78,7 @@ out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lo
 expect "every accepted entry stale: exits 0, not a failure" "0" "$code"
 contains "...but warns" "$out" "::warning::every accepted entry is stale"
 contains "...and names them" "$out" "stale accepted: GHSA-gone-0001 GHSA-gone-0002"
-out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$tmp/acc-stale.txt" "$tmp/s2" 2>&1)
+out=$("$here/kanka-audit-findings.sh" "$fx/composer-clean.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-one.json" "$tmp/acc-stale.txt" "$tmp/s2" 2>&1)
 contains "one stale entry among live ones is listed" "$out" "stale accepted: GHSA-gone-0000-0000"
 lacks "...without the all-stale warning" "$out" "::warning::"
 
@@ -128,13 +133,18 @@ echo '[{"number":7,"title":"Upgrade Kanka to 3.16 (from 3.15)","state":"open","b
 expect "findings: created when there are findings and no open issue" "0 1" "$(run findings "$tmp/two/findings.json" 3.15) $(writes)"
 fbody=$(sed 's/^POST [^ ]* //' "$FAKE_LOG" | jq -r .body); ftitle=$(sed 's/^POST [^ ]* //' "$FAKE_LOG" | jq -r .title)
 expect "findings: single fixed title" "Upstream security findings in pinned Kanka" "$ftitle"
-contains "findings: lists the advisory with its link" "$fbody" "| PKSA-test-0001 | \`laravel/framework\` | high | composer audit | [advisory](https://example.invalid/advisory/1)"
+contains "findings: lists the advisory with its link" "$fbody" "| GHSA-test-kanka-0001 | \`owlchester/kanka\` | critical | Kanka security advisory | [advisory](https://github.com/owlchester/kanka/security/advisories/GHSA-test-kanka-0001)"
+lacks "findings: dependency advisories are not listed" "$fbody" "PKSA-test-0001"
 contains "findings: links an open upgrade issue" "$fbody" "#7"
-lacks "findings: upstream text cannot mention anyone" "$fbody" "@someone"
-lacks "findings: upstream text cannot break out of its code span" "$fbody" "with \`backticks\`"
 echo "# findings: hostile upstream text (newlines, mentions, backticks, pipes, odd URLs)"
 "$here/kanka-audit-findings.sh" "$fx/composer-hostile.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$accepted" "$tmp/hostile"
-echo '[]' > "$FAKE_ISSUES"; run findings "$tmp/hostile/findings.json" 3.15 > /dev/null
+# The composer fixtures carry the nastiest text, so render their (dependency) output through the same table code.
+echo '[]' > "$FAKE_ISSUES"; run findings "$tmp/two/dependencies.json" 3.15 > /dev/null
+dbody=$(sed 's/^POST [^ ]* //' "$FAKE_LOG" | jq -r .body)
+lacks "findings: upstream text cannot mention anyone" "$dbody" "@someone"
+lacks "findings: upstream text cannot break out of its code span" "$dbody" "with \`backticks\`"
+jq 'map(select(.source == "composer audit"))' "$tmp/hostile/dependencies.json" > "$tmp/hostile/composer.json"
+echo '[]' > "$FAKE_ISSUES"; run findings "$tmp/hostile/composer.json" 3.15 > /dev/null
 hbody=$(sed 's/^POST [^ ]* //' "$FAKE_LOG" | jq -r .body)
 rows=$(printf '%s\n' "$hbody" | grep -c '^| [A-Za-z]' || true)
 expect "hostile: 4 findings give exactly 4 table rows plus the header (no injected rows)" "5" "$rows"
@@ -151,7 +161,7 @@ lacks "hostile: a URL that breaks out of the link is not linked" "$hbody" "evil.
 longtitle=$(printf 'x%.0s' {1..500})
 jq -n --arg t "$longtitle" '{advisories: {"p/q": [{advisoryId: "PKSA-long", packageName: "p/q", title: $t, link: "https://a.invalid/x", severity: "low"}]}, abandoned: [], filter: []}' > "$tmp/composer-long.json"
 "$here/kanka-audit-findings.sh" "$tmp/composer-long.json" "$fx/composer-lock.json" "$fx/yarn-3.15.ndjson" "$fx/advisories-none.json" "$accepted" "$tmp/long"
-echo '[]' > "$FAKE_ISSUES"; run findings "$tmp/long/findings.json" 3.15 > /dev/null
+echo '[]' > "$FAKE_ISSUES"; run findings "$tmp/long/dependencies.json" 3.15 > /dev/null
 lbody=$(sed 's/^POST [^ ]* //' "$FAKE_LOG" | jq -r .body)
 expect "hostile: a 500-character title is capped at 200" "200" "$(printf '%s' "$lbody" | grep -o 'x\{1,\}' | awk '{ print length($0) }' | sort -n | tail -1)"
 jq -n --arg b "$fbody" '[{"number":9,"title":"Upstream security findings in pinned Kanka","state":"open","body":$b},{"number":7,"title":"Upgrade Kanka to 3.16 (from 3.15)","state":"open","body":""}]' > "$FAKE_ISSUES"

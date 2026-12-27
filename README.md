@@ -74,4 +74,8 @@ The overview sidebar's pinned properties are styled as a stat block by `docker/l
 
 ## Upgrading Kanka
 
-A daily workflow, `.github/workflows/kanka-upstream-watch.yml`, opens one issue per upstream release: always the **next** release after the pinned one, never the latest. That issue carries the upgrade checklist and the backup and rollback commands, so follow it rather than bumping `KANKA_VERSION` by hand. The workflow also keeps a single issue open while the pinned Kanka has upstream security findings that aren't listed in `.github/upstream-audit-accepted.txt` (each entry there needs a reason). Its logic is tested by `.github/scripts/test-kanka-watch.sh`, which runs in CI whenever those files change.
+A daily workflow, `.github/workflows/kanka-upstream-watch.yml`, opens one issue per upstream release: always the **next** release after the pinned one, never the latest. That issue carries the upgrade checklist and the backup and rollback commands, so follow it rather than bumping `KANKA_VERSION` by hand. The workflow also keeps a single issue open while Kanka itself has published security advisories that aren't listed in `.github/upstream-audit-accepted.txt` (each entry there needs a reason).
+
+Advisories in the packages Kanka depends on are only counted, in each run's summary; they raise no issue and get fixed whenever Kanka is next upgraded. lucas42 accepted that on [#80](https://github.com/lucas42/lucos_campaigns/issues/80), because every route that reaches Kanka needs a login and only one person has access. Revisit it if a second person gets access, if Reverb, Redis or the marketplace is enabled, or before letting another location skip the login (the gate test fails if one does).
+
+ Its logic is tested by `.github/scripts/test-kanka-watch.sh`, which runs in CI whenever those files change.
