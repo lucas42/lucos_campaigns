@@ -76,6 +76,8 @@ services:
       - MARIADB_USER=kanka
       - MARIADB_PASSWORD=${DB_PASSWORD}
       - MARIADB_ROOT_PASSWORD=${DB_ROOT_PASSWORD}
+      # Run mariadb-upgrade on startup after a version bump; the image backs up the system database first.
+      - MARIADB_AUTO_UPGRADE=1
     volumes:
       - db_data:/var/lib/mysql
     mem_limit: 512m
