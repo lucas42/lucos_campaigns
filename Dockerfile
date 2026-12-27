@@ -1,7 +1,7 @@
 # Kanka has no production image upstream (docs/running.md): we build it from a pinned source tag.
 # Bumping means changing BOTH args: the commit check catches a moved tag.
-ARG KANKA_VERSION=3.15
-ARG KANKA_COMMIT=79d951798fead551dfbd60d293a6c4695c31c42d
+ARG KANKA_VERSION=3.17
+ARG KANKA_COMMIT=cf968d129247af92418e3ecb111904e5165464c0
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS source
 ARG KANKA_VERSION
