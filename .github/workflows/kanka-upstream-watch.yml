@@ -1,7 +1,8 @@
 name: Kanka upstream watch
 
 # Run it by hand: Actions > Kanka upstream watch > Run workflow (workflow_dispatch).
-# Notices new owlchester/kanka releases (proposing only the NEXT one) and upstream security findings.
+# Notices new owlchester/kanka releases (proposing only the NEXT one) and Kanka's own security advisories.
+# Advisories in its dependencies are counted in the run summary only (accepted risk, lucas42/lucos_campaigns#80).
 # Everything it produces is an ordinary issue in this repo. It never opens a PR, because on this unsupervised repo an
 # approved PR deploys and runs Kanka's migrations before anyone has taken the pre-upgrade backup.
 on:
@@ -112,8 +113,9 @@ jobs:
           {
             echo "### Upstream audit of Kanka ${VERSION:-?}"
             if [ -f audit-out/findings.json ]; then
-              echo "- Findings before filtering: $(jq length audit-out/all.json)"
-              echo "- Unaccepted findings: $(jq length audit-out/findings.json)"
+              echo "- Unaccepted advisories for Kanka itself: $(jq length audit-out/findings.json)"
+              echo "- Advisories in its dependencies (accepted risk, not raised): $(jq length audit-out/dependencies.json)"
+              jq -r 'group_by(.severity)[] | "  - \(.[0].severity | gsub("[^a-z]"; "")): \(length)"' audit-out/dependencies.json
               echo "- Stale accepted entries (safe to prune): $(grep -c . audit-out/stale.txt || true)"
               sed 's/^/  - /' audit-out/stale.txt
             else

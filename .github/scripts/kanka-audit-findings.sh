@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: kanka-audit-findings.sh <composer-audit.json> <composer.lock> <yarn-audit.ndjson> <advisories.json> <accepted.txt> <outdir>
-# Writes <outdir>/findings.json (unaccepted findings, one per advisory and package) and <outdir>/stale.txt (accepted IDs no longer found),
-# and prints the counts so they show in the run log.
+# Writes <outdir>/findings.json (unaccepted advisories for Kanka itself), <outdir>/dependencies.json (advisories in its packages, which
+# are only counted: that risk is accepted, lucas42/lucos_campaigns#80) and <outdir>/stale.txt (accepted IDs no longer found).
 # Fails if an input isn't the output of a complete run, or if an audit checked nothing, so a broken audit can't read as "no findings".
 set -euo pipefail
 composer=$1 lock=$2 yarn=$3 advisories=$4 accepted=$5 out=$6
@@ -26,12 +26,14 @@ packages=$(jq -r '(.packages // []) | length' "$lock" 2>/dev/null || echo 0)
 
 ids=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$accepted" | awk 'NF { print $1 }' | sort -u)
 printf '%s\n' "$ids" | grep . | jq -R . | jq -s -c . > "$out/accepted-ids.json" || echo '[]' > "$out/accepted-ids.json"
-jq -c --slurpfile a "$out/accepted-ids.json" '[.[] | select(.id as $i | ($a[0] | index($i)) | not)]' "$out/all.json" > "$out/findings.json"
-jq -r --slurpfile f "$out/all.json" '.[] | select(. as $i | ($f[0] | map(.id) | index($i)) | not)' "$out/accepted-ids.json" > "$out/stale.txt"
+jq -c '[.[] | select(.source != "Kanka security advisory")]' "$out/all.json" > "$out/dependencies.json"
+jq -c '[.[] | select(.source == "Kanka security advisory")]' "$out/all.json" > "$out/kanka.json"
+jq -c --slurpfile a "$out/accepted-ids.json" '[.[] | select(.id as $i | ($a[0] | index($i)) | not)]' "$out/kanka.json" > "$out/findings.json"
+jq -r --slurpfile k "$out/kanka.json" '.[] | select(. as $i | ($k[0] | map(.id) | index($i)) | not)' "$out/accepted-ids.json" > "$out/stale.txt"
 
-all_n=$(jq length "$out/all.json"); unaccepted_n=$(jq length "$out/findings.json"); accepted_n=$(jq length "$out/accepted-ids.json"); stale_n=$(grep -c . "$out/stale.txt" || true)
+all_n=$(jq length "$out/all.json"); unaccepted_n=$(jq length "$out/findings.json"); accepted_n=$(jq length "$out/accepted-ids.json"); dependency_n=$(jq length "$out/dependencies.json"); stale_n=$(grep -c . "$out/stale.txt" || true)
 echo "audited: $deps yarn dependencies, $packages composer packages"
-echo "findings: $all_n before filtering, $unaccepted_n unaccepted, $stale_n stale accepted entries (of $accepted_n accepted)"
+echo "findings: $all_n advisories, $dependency_n in dependencies (counted only), $unaccepted_n unaccepted for Kanka itself, $stale_n stale accepted entries (of $accepted_n accepted)"
 [ "$stale_n" = 0 ] || echo "stale accepted: $(paste -sd' ' "$out/stale.txt")"
 # Expected after an upgrade fixes everything, but also what a silently empty audit looks like, so make it visible without failing.
 if [ "$accepted_n" -gt 0 ] && [ "$stale_n" = "$accepted_n" ]; then echo "::warning::every accepted entry is stale, so nothing on the accepted list was found. Expected if an upgrade fixed them all; otherwise check the audit output."; fi

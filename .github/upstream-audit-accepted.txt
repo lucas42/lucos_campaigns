@@ -1,23 +1,3 @@
-# Upstream advisories judged harmless for lucos_campaigns, one per line: <advisory-id>  # reason (YYYY-MM-DD).
+# Advisories for Kanka itself judged harmless for lucos_campaigns, one per line: <advisory-id>  # reason (YYYY-MM-DD).
 # Changed only by reviewed PR. Stale entries are listed in the workflow summary so they can be pruned.
-GHSA-c2c7-rcm5-vvqj  # picomatch ReDoS: build-time only, reached via @tiptap/cli and sass, never imported by Kanka's resources/ (2026-09-29)
-GHSA-3v7f-55p6-f55p  # picomatch: build-time only, reached via @tiptap/cli and sass, never imported by Kanka's resources/ (2026-09-29)
-GHSA-2883-xcg3-v3hh  # js-yaml CPU use in @tiptap/cli: a build-time CLI, never imported by Kanka's resources/ (2026-09-29)
-GHSA-px8p-9vwx-vf98  # fflate (via jspdf) infinite loop on a malformed ZIP: runs only in the gated user's own browser (2026-09-29)
-GHSA-2wm5-q62r-hmrv  # colord slow parse of malformed colours: runs only in the gated user's own browser (2026-09-29)
-GHSA-6j4f-fj2g-mc7p  # brace-expansion recursion DoS: build-time only, reached via @tiptap/cli > ts-morph > minimatch, never imported by Kanka's resources/ and not shipped in the image (2026-09-30)
-GHSA-qhr7-859c-m2p7  # brace-expansion nested-brace recursion DoS: build-time only, same @tiptap/cli > ts-morph > minimatch path (2026-09-30)
-GHSA-q2hr-2g5m-vwhr  # brace-expansion quadratic expansion: build-time only, same @tiptap/cli > ts-morph > minimatch path (2026-09-30)
-GHSA-hrr3-gc8f-f4qj  # fast-uri host normalisation: build-time only, reached via @tiptap/cli > conf > ajv, never imported by Kanka's resources/ and not shipped in the image (2026-09-30)
-GHSA-p98j-92pf-mc4p  # dompurify IN_PLACE/afterSanitize XSS (low): only reachable via jspdf, which Kanka uses for addImage/save only (never .html()), and no afterSanitize hook is set (2026-09-30)
-PKSA-m2dq-1fhr-29b1  # league/commonmark DisallowedRawHtml bypass: only used via Laravel Mail\Markdown, which escapes raw HTML and doesn't register that extension (2026-09-30)
-PKSA-m4t9-vsgq-8khn  # league/commonmark Table extension quadratic DoS: only reached via Laravel mail templates; inputs are Kanka-authored templates plus single-line values such as campaign name (2026-09-30)
-GHSA-vfj7-8cjw-p6xm  # braces stack-exhaustion DoS: build-time only, reached via @tiptap/cli > fast-glob > micromatch and via sass / vite-plugin-static-copy > chokidar, never imported by Kanka's resources/ and not shipped in the image; no patched braces release exists (2026-10-06)
-GHSA-6688-9rhm-gjv2  # dompurify IN_PLACE reparse XSS (low): only reachable via jspdf, which Kanka uses for addImage/save only (never .html()), and no IN_PLACE option or afterSanitize hook is set (2026-10-09)
-GHSA-68fv-2mgg-jv7q  # source-map-js indexed-sourcemap DoS: build-time only, reached via postcss/sass/@vue/compiler-sfc, never imported by Kanka's resources/ and not shipped in the image (2026-10-09)
-GHSA-c8x8-7fp4-3x9w  # prosemirror-view paste XSS: patched 1.42.3 backs the Tiptap EditorView via @tiptap/pm; the vulnerable 1.41.5 copy is only pulled by satellite packages that don't create the view; attacker must also get a gated user to paste (2026-10-09)
-GHSA-g2v6-rqmx-r4w6  # @vue/server-renderer attribute-name XSS: Kanka has no Vue SSR (PHP/Blade pages, client-side Vue); package is only a dependency of vue and not in the client bundle or image (2026-10-09)
-PKSA-6j95-1jtb-x6wc  # svg-sanitize mixed-case xlink:href skips use-nesting DoS check: DoS inside sanitize() on a gated user's own upload, no confidentiality/integrity impact (2026-10-09)
-PKSA-8j6w-3kr7-s9xk  # svg-sanitize DTD-entity stored XSS: needs the sanitised SVG inlined into HTML; Kanka only renders marker SVG via data: URL <img> and uploaded SVG via <img src>, never inline. RE-CHECK on each Kanka bump (2026-10-09)
-PKSA-cbx2-m9db-bmzd  # svg-sanitize DTD attribute declaration crash DoS: crash inside sanitize() on a gated user's own upload, no confidentiality/integrity impact (2026-10-09)
-PKSA-xmwy-rmx5-m7h4  # symfony/http-foundation HeaderUtils::split() Cache-Control ReDoS (CVE-2026-108082): all routes except /_info and /favicon.ico sit behind the aithne auth_request gate before PHP runs and /_info binds a fixed synthetic request, so only a campaigns:use user can trigger it; availability-only. No Kanka release with http-foundation >= 8.1.7 exists yet. RE-CHECK on each Kanka bump (2026-10-17)
+# Advisories in Kanka's dependencies don't belong here: they are accepted as a class (see README, "Upgrading Kanka").

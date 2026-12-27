@@ -9,6 +9,12 @@ $C run --rm --entrypoint sh client -c 'for i in $(seq 1 60); do curl -sf -o /dev
 rc=0
 servers=$($C exec -T app nginx -T 2>/dev/null | grep -c '^[[:space:]]*server {')
 if [ "$servers" = 1 ]; then echo "ok   - nginx has exactly one server block"; else echo "FAIL - nginx has $servers server blocks, want 1"; rc=1; fi
+# Advisories in Kanka's dependencies are accepted because only these locations skip the login (lucas42/lucos_campaigns#80).
+# Revisit that acceptance before adding one here, and also if a second person gets access, or Reverb, Redis
+# or the marketplace is enabled.
+exempt=$($C exec -T app nginx -T 2>/dev/null | awk '{ sub(/#.*/, "") } $1 == "location" { l = $0; sub(/^[[:space:]]*location[[:space:]]+/, "", l); sub(/[[:space:]]*[{].*/, "", l) } /auth_request[[:space:]]+off/ { print l }' | LC_ALL=C sort | paste -sd,)
+want='/oauth2/,= /_info,= /favicon.ico,= /oauth2/auth'
+if [ "$exempt" = "$want" ]; then echo "ok   - only the expected locations skip the login"; else echo "FAIL - auth_request is off for '$exempt', want '$want' (see the comment in this script)"; rc=1; fi
 $C run --rm client up || rc=1
 $C run --rm client authed || rc=1
 $C pause lucos_campaigns_auth
