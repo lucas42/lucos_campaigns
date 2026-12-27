@@ -15,10 +15,19 @@ authed)
 		expect "authorised GET $p reaches PHP" 200 "$(status "$BASE$p")"
 	done
 	expect "authorised GET / body comes from the front controller" 1 "$(curl -s --max-time 15 "$BASE/" | grep -c stub-index)"
+	header() { curl -s -D - -o /dev/null --max-time 15 "$BASE$1" | tr -d '\r' | grep -i "^$2:" | cut -d' ' -f2-; }
+	for f in a.svg a.SVG a.png; do
+		expect "upload $f is sandboxed" sandbox "$(header /storage/$f Content-Security-Policy)"
+		expect "upload $f keeps nosniff" nosniff "$(header /storage/$f X-Content-Type-Options)"
+		expect "upload $f keeps X-Frame-Options" SAMEORIGIN "$(header /storage/$f X-Frame-Options)"
+		expect "upload $f keeps Referrer-Policy" strict-origin-when-cross-origin "$(header /storage/$f Referrer-Policy)"
+	done
+	expect "upload a.pdf is served" 200 "$(status "$BASE/storage/a.pdf")"
+	expect "upload a.pdf is not sandboxed" '' "$(header /storage/a.pdf Content-Security-Policy)"
 	expect "authorised GET /storage/a.php is still never executed" 404 "$(status "$BASE/storage/a.php")"
 	;;
 up)
-	for p in / /login /register /api/1.0/campaigns /storage/a.png /index.php /favicon.ico/x; do
+	for p in / /login /register /api/1.0/campaigns /storage/a.png /storage/a.svg /index.php /favicon.ico/x; do
 		expect "GET $p is redirected to the login flow" 302 "$(status "$BASE$p")"
 	done
 	expect "POST /register is redirected to the login flow" 302 "$(status -X POST -d x=1 "$BASE/register")"
