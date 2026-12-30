@@ -17,7 +17,7 @@ RUN sed -i "s/^    'verify_peer' => false,\$/    'verify_peer' => true,\\n    'r
  && grep -q "^    'timeout' => 10,\$" /kanka/config/mail.php \
  && ! grep -q "'verify_peer' => false" /kanka/config/mail.php
 
-FROM composer:2@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
+FROM composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 
 FROM serversideup/php:8.5-fpm-nginx-v4.5.1@sha256:531f20f5e74eb834de878ea8b5bcb6fd43923828b20e96783e97445273a705a5 AS vendor
 USER root
