@@ -63,8 +63,9 @@ switch ($step) {
 	// Prints "campaign-id note-id entity-id".
 	case 'ids':
 		$campaign = App\Models\Campaign::where('name', NAME)->first() ?? fail('the campaign is gone');
-		$note = Illuminate\Support\Facades\DB::table('notes')->where('campaign_id', $campaign->id)->where('name', NAME)->first() ?? fail('the entry is gone');
-		$entity = Illuminate\Support\Facades\DB::table('entities')->where('campaign_id', $campaign->id)->where('name', NAME)->first() ?? fail("the entry's entity is gone");
+		$entity = Illuminate\Support\Facades\DB::table('entities')->where('campaign_id', $campaign->id)->where('name', NAME)->first() ?? fail('the entry is gone');
+		// Kanka 3.17 leaves notes.name NULL, so find the note through its entity.
+		$note = Illuminate\Support\Facades\DB::table('notes')->where('id', $entity->entity_id)->first() ?? fail("the entity's note is gone");
 		echo "{$campaign->id} {$note->id} {$entity->id}\n";
 		break;
 
