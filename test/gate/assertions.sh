@@ -38,6 +38,12 @@ up)
 	expect "POST /register is redirected to the login flow" 302 "$(status -X POST -d x=1 "$BASE/register")"
 	expect "POST /api/1.0/campaigns is redirected to the login flow" 302 "$(status -X POST "$BASE/api/1.0/campaigns")"
 	expect "redirect points at the OIDC login URL" 1 "$(curl -s -o /dev/null -D - "$BASE/" | grep -ci '^location: http://aithne.invalid/oauth2/authorize')"
+	location() { curl -s -o /dev/null -D - --max-time 15 "$BASE$1" | tr -d '\r' | grep -i '^location:' | cut -d' ' -f2-; }
+	after() { location "$1" | grep -o '[?&]state=[^&]*' | sed 's/.*%3A//'; } # where oauth2-proxy returns to after signing in
+	expect "signing out goes to the sign-in page" /oauth2/sign_in "$(location /oauth2/sign_out)"
+	expect "GET /oauth2/sign_in is the sign-in page" 200 "$(status "$BASE/oauth2/sign_in")"
+	expect "GET /oauth2/start returns to the home page" %2F "$(after /oauth2/start)"
+	expect "a gated page returns to itself" '%2Fcampaigns%2F1%3Fa%3Db' "$(after '/campaigns/1?a=b')"
 	expect "GET /favicon.ico is served ungated" 200 "$(status "$BASE/favicon.ico")"
 	expect "GET /_info is ungated" 200 "$(status "$BASE/_info")"
 	info=$(curl -s --max-time 15 "$BASE/_info")
